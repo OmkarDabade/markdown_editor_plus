@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
 import '../src/constants.dart';
 import '../src/emoji_input_formatter.dart';
@@ -17,12 +18,14 @@ class MarkdownAutoPreview extends StatefulWidget {
     this.onTap,
     this.cursorColor,
     this.toolbarBackground,
+    this.borderColor = Colors.transparent,
     this.expandableBackground,
     this.maxLines,
     this.minLines,
     this.markdownSyntax,
     this.emojiConvert = false,
     this.enableToolBar = true,
+    this.writeOnly = false,
     this.showEmojiSelection = true,
     this.autoCloseAfterSelectEmoji = true,
     this.textCapitalization = TextCapitalization.sentences,
@@ -30,6 +33,7 @@ class MarkdownAutoPreview extends StatefulWidget {
     this.expands = false,
     this.decoration = const InputDecoration(isDense: true),
     this.hintText,
+    this.initialValue,
   });
 
   /// Markdown syntax to reset the field to
@@ -42,10 +46,16 @@ class MarkdownAutoPreview extends StatefulWidget {
   /// Hint text to show when the field is empty
   final String? hintText;
 
+  /// Initial value of the text field
+  final String? initialValue;
+
   /// For enable toolbar options
   ///
   /// if false, toolbar widget will not display
   final bool enableToolBar;
+
+  /// Forces the editor to be in write mode only, ignoring focus changes
+  final bool writeOnly;
 
   /// Enable Emoji options
   ///
@@ -136,6 +146,9 @@ class MarkdownAutoPreview extends StatefulWidget {
   ///
   final Color? toolbarBackground;
 
+  /// The border color of the toolbar
+  final Color borderColor;
+
   /// The toolbar widget to display when the toolbar is enabled
   ///
   /// When no toolbarBackground widget is provided, the default toolbar color will be displayed
@@ -197,10 +210,12 @@ class _MarkdownAutoPreviewState extends State<MarkdownAutoPreview> {
   late Toolbar _toolbar;
 
   bool _focused = false;
+  bool _previewed = false;
 
   @override
   void initState() {
-    _internalController = widget.controller ?? TextEditingController();
+    _internalController = widget.controller ??
+        TextEditingController(text: widget.initialValue ?? '');
 
     _toolbar = Toolbar(
       controller: _internalController,
@@ -214,6 +229,8 @@ class _MarkdownAutoPreviewState extends State<MarkdownAutoPreview> {
         }
       },
     );
+
+    _focused = widget.writeOnly;
 
     super.initState();
   }
@@ -249,6 +266,7 @@ class _MarkdownAutoPreviewState extends State<MarkdownAutoPreview> {
       },
 
       onFocusChange: (focus) {
+        if (widget.writeOnly) return;
         setState(() {
           _focused = focus;
         });
@@ -272,6 +290,7 @@ class _MarkdownAutoPreviewState extends State<MarkdownAutoPreview> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: MarkdownBody(
+                  onTapLink: (String text, String? href, String title) => url_launcher.launch(href ?? ''),
                   key: const ValueKey<String>("zmarkdown-parse-body"),
                   data: _internalController.text == ""
                       ? widget.hintText ?? "_Markdown text_"
@@ -289,8 +308,6 @@ class _MarkdownAutoPreviewState extends State<MarkdownAutoPreview> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _editor(),
-
               // show toolbar
               if (!widget.readOnly)
                 MarkdownToolbar(
@@ -299,14 +316,24 @@ class _MarkdownAutoPreviewState extends State<MarkdownAutoPreview> {
                   controller: _internalController,
                   autoCloseAfterSelectEmoji: widget.autoCloseAfterSelectEmoji,
                   toolbar: _toolbar,
+                  onActionCompleted: () {
+                    widget.onChanged?.call(_internalController.text);
+                  },
+                  previewed: _previewed,
                   onPreviewChanged: () {
-                    // Remove focus first
-                    _internalFocus.unfocus();
+                    if (widget.writeOnly) {
+                      setState(() {
+                        _previewed = !_previewed;
+                      });
+                    } else {
+                      // Remove focus first
+                      _internalFocus.unfocus();
 
-                    // Then remove widget from widget tree
-                    setState(() {
-                      _focused = !_focused;
-                    });
+                      // Then remove widget from widget tree
+                      setState(() {
+                        _focused = !_focused;
+                      });
+                    }
                   },
                   unfocus: () {
                     _internalFocus.unfocus();
@@ -315,7 +342,25 @@ class _MarkdownAutoPreviewState extends State<MarkdownAutoPreview> {
                   emojiConvert: widget.emojiConvert,
                   toolbarBackground: widget.toolbarBackground,
                   expandableBackground: widget.expandableBackground,
-                )
+                  borderColor: widget.borderColor,
+                ),
+                Container(
+                  margin: _previewed
+                  ? EdgeInsets.only(top: 10)
+                  : EdgeInsets.only(top: -50),
+                  child: _previewed
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: MarkdownBody(
+                        onTapLink: (String text, String? href, String title) => url_launcher.launch(href ?? ''),
+                        key: const ValueKey<String>("zmarkdown-parse-body"),
+                        data: _internalController.text == ""
+                            ? widget.hintText ?? "_Markdown text_"
+                            : _internalController.text,
+                      ),
+                    )
+                  : _editor(),
+                ),
             ],
           );
   }

@@ -36,7 +36,7 @@ class Toolbar {
   }
 
   // toolbar action
-  void action(String left, String right, {TextSelection? textSelection}) {
+  void action(String left, String right, {TextSelection? textSelection, bool replace = false, bool indent = false, bool noSelection = false}) {
     // Keep this as it is
     // Dont remove or place in the end
     bringEditorToFocus?.call();
@@ -53,13 +53,24 @@ class Toolbar {
     TextSelection selection = textSelection ?? controller.selection;
     selection = getSelection(selection);
 
-    final String middle = selection.textInside(currentTextValue);
+    String middle = replace ? '' : selection.textInside(currentTextValue);
+
+    // If no text is selected, adjust the selection to the start of the current line
+    if (selection.isCollapsed) {
+      final int lineStart = currentTextValue.lastIndexOf('\n', selection.baseOffset - 1) + 1;
+      selection = selection.copyWith(baseOffset: lineStart, extentOffset: lineStart);
+      middle = selection.textInside(currentTextValue);
+    }
     String selectionText = '$left$middle$right';
     int baseOffset = left.length + middle.length;
     int extentOffset = selection.extentOffset + left.length + right.length;
 
     // check if middle text have char \n
-    if (middle.split("\n").length > 1) {
+    if (indent) {
+      selectionText = middle.split("\n").map((line) => "  $line").join("\n");
+      baseOffset = selection.baseOffset + 2;
+      extentOffset = selection.extentOffset + (2 * middle.split("\n").length);
+    } else if (middle.split("\n").length > 1) {
       ToolbarResult result =
           _multiLineFormating(left, middle, right, selection.extentOffset);
       selectionText = result.text;
@@ -84,7 +95,7 @@ class Toolbar {
 
     controller.value = controller.value.copyWith(
       text: newTextValue,
-      selection: selection.baseOffset == selection.extentOffset
+      selection: (selection.baseOffset == selection.extentOffset) || noSelection
           ? TextSelection.collapsed(
               offset: selection.baseOffset + baseOffset,
             )

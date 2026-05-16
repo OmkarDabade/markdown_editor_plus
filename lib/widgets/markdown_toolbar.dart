@@ -17,8 +17,10 @@ class MarkdownToolbar extends StatelessWidget {
   final Color? expandableBackground;
   final bool showPreviewButton;
   final bool showEmojiSelection;
+  final Color borderColor;
   final VoidCallback? onActionCompleted;
   final String? markdownSyntax;
+  final bool previewed;
 
   const MarkdownToolbar({
     super.key,
@@ -34,14 +36,26 @@ class MarkdownToolbar extends StatelessWidget {
     this.onActionCompleted,
     this.showPreviewButton = true,
     this.showEmojiSelection = true,
+    this.borderColor = Colors.grey,
+    this.previewed = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: toolbarBackground ?? Colors.grey[200],
+    return AnimatedContainer(
+      duration: Duration(milliseconds: 200),
       width: double.maxFinite,
       height: 45,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: borderColor,
+            width: 0.5,
+          ),
+        ),
+        color: toolbarBackground ?? Colors.grey[200],
+      ),
+      padding: EdgeInsets.fromLTRB(8, 0, 0, 0),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -55,229 +69,93 @@ class MarkdownToolbar extends StatelessWidget {
                 tooltip: 'Show/Hide markdown preview',
               ),
 
-            // Clear the field
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_clear_action"),
-              icon: FontAwesomeIcons.trashCan,
-              onPressedButton: () {
-                controller.clear();
-                onActionCompleted?.call();
-              },
-              tooltip: 'Clear the text field',
-            ),
-
-            // Reset the text field
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_reset_action"),
-              icon: FontAwesomeIcons.arrowRotateLeft,
-              onPressedButton: () {
-                if (markdownSyntax != null) {
-                  controller.text = markdownSyntax!;
-                  onActionCompleted?.call();
-                }
-              },
-              tooltip: 'Reset the text field to specified format',
-            ),
-
-            // select single line
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_selection_action"),
-              icon: FontAwesomeIcons.textWidth,
-              onPressedButton: () {
-                toolbar.selectSingleLine.call();
-                onActionCompleted?.call();
-              },
-              tooltip: 'Select single line',
-            ),
             // bold
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_bold_action"),
-              icon: FontAwesomeIcons.bold,
-              tooltip: 'Make text bold',
-              onPressedButton: () {
-                toolbar.action("**", "**");
-                onActionCompleted?.call();
-              },
-            ),
-            // italic
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_italic_action"),
-              icon: FontAwesomeIcons.italic,
-              tooltip: 'Make text italic',
-              onPressedButton: () {
-                toolbar.action("_", "_");
-                onActionCompleted?.call();
-              },
-            ),
-            // strikethrough
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_strikethrough_action"),
-              icon: FontAwesomeIcons.strikethrough,
-              tooltip: 'Strikethrough',
-              onPressedButton: () {
-                toolbar.action("~~", "~~");
-                onActionCompleted?.call();
-              },
-            ),
-            // heading
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_heading_action"),
-              icon: FontAwesomeIcons.heading,
-              isExpandable: true,
-              tooltip: 'Insert Heading',
-              expandableBackground: expandableBackground,
-              items: [
-                ToolbarItem(
-                  key: const ValueKey<String>("h1"),
-                  icon: "H1",
-                  tooltip: 'Insert Heading 1',
-                  onPressedButton: () {
-                    toolbar.action("# ", "");
-                    onActionCompleted?.call();
-                  },
-                ),
-                ToolbarItem(
-                  key: const ValueKey<String>("h2"),
-                  icon: "H2",
-                  tooltip: 'Insert Heading 2',
-                  onPressedButton: () {
-                    toolbar.action("## ", "");
-                    onActionCompleted?.call();
-                  },
-                ),
-                ToolbarItem(
-                  key: const ValueKey<String>("h3"),
-                  icon: "H3",
-                  tooltip: 'Insert Heading 3',
-                  onPressedButton: () {
-                    toolbar.action("### ", "");
-                    onActionCompleted?.call();
-                  },
-                ),
-                ToolbarItem(
-                  key: const ValueKey<String>("h4"),
-                  icon: "H4",
-                  tooltip: 'Insert Heading 4',
-                  onPressedButton: () {
-                    toolbar.action("#### ", "");
-                    onActionCompleted?.call();
-                  },
-                ),
-                // Heading 5 onwards has same font
-              ],
-            ),
-            // unorder list
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_unorder_list_action"),
-              icon: FontAwesomeIcons.listUl,
-              tooltip: 'Unordered list',
-              onPressedButton: () {
-                toolbar.action("* ", "");
-                onActionCompleted?.call();
-              },
-            ),
-            // checkbox list
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_checkbox_list_action"),
-              icon: FontAwesomeIcons.listCheck,
-              isExpandable: true,
-              expandableBackground: expandableBackground,
-              items: [
-                ToolbarItem(
-                  key: const ValueKey<String>("checkbox"),
-                  icon: FontAwesomeIcons.solidSquareCheck,
-                  tooltip: 'Checked checkbox',
-                  onPressedButton: () {
-                    toolbar.action("- [x] ", "");
-                    onActionCompleted?.call();
-                  },
-                ),
-                ToolbarItem(
-                  key: const ValueKey<String>("uncheckbox"),
-                  icon: FontAwesomeIcons.square,
-                  tooltip: 'Unchecked checkbox',
-                  onPressedButton: () {
-                    toolbar.action("- [ ] ", "");
-                    onActionCompleted?.call();
-                  },
-                )
-              ],
-            ),
-            // emoji
-            if (showEmojiSelection)
+            if (!previewed)
               ToolbarItem(
-                key: const ValueKey<String>("toolbar_emoji_action"),
-                icon: FontAwesomeIcons.faceSmile,
-                tooltip: 'Select emoji',
-                onPressedButton: () async {
-                  await _showModalSelectEmoji(context, controller.selection);
+                key: const ValueKey<String>("toolbar_bold_action"),
+                icon: FontAwesomeIcons.bold,
+                tooltip: 'Make text bold',
+                onPressedButton: () {
+                  toolbar.action("**", "**");
+                  onActionCompleted?.call();
                 },
               ),
+            // italic
+            if (!previewed)
+              ToolbarItem(
+                key: const ValueKey<String>("toolbar_italic_action"),
+                icon: FontAwesomeIcons.italic,
+                tooltip: 'Make text italic',
+                onPressedButton: () {
+                  toolbar.action("_", "_");
+                  onActionCompleted?.call();
+                },
+              ),
+            // unorder list
+            if (!previewed)
+              ToolbarItem(
+                key: const ValueKey<String>("toolbar_unorder_list_action"),
+                icon: FontAwesomeIcons.listUl,
+                tooltip: 'Unordered list',
+                onPressedButton: () {
+                  toolbar.action("* ", "");
+                  onActionCompleted?.call();
+                },
+              ),
+            // unorder list
+            if (!previewed)
+              ToolbarItem(
+                key: const ValueKey<String>("toolbar_order_list_action"),
+                icon: FontAwesomeIcons.listOl,
+                tooltip: 'Ordered list',
+                onPressedButton: () {
+                  toolbar.action("1. ", "");
+                  onActionCompleted?.call();
+                },
+              ),
+            // // blockquote
+            // if (!previewed)
+            // ToolbarItem(
+            //   key: const ValueKey<String>("toolbar_blockquote_action"),
+            //   icon: FontAwesomeIcons.quoteLeft,
+            //   tooltip: 'Blockquote',
+            //   onPressedButton: () {
+            //     toolbar.action("> ", "");
+            //     onActionCompleted?.call();
+            //   },
+            // ),
             // link
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_link_action"),
-              icon: FontAwesomeIcons.link,
-              tooltip: 'Add hyperlink',
-              onPressedButton: () async {
-                if (toolbar.hasSelection) {
-                  toolbar.action("[enter link description here](", ")");
-                } else {
+            if (!previewed)
+              ToolbarItem(
+                key: const ValueKey<String>("toolbar_link_action"),
+                icon: FontAwesomeIcons.link,
+                tooltip: 'Add hyperlink',
+                onPressedButton: () async {
                   await _showModalInputUrl(context,
-                      "[enter link description here](", controller.selection);
-                }
+                      "", controller.selection);
 
-                onActionCompleted?.call();
-              },
-            ),
-            // image
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_image_action"),
-              icon: FontAwesomeIcons.image,
-              tooltip: 'Add image',
-              onPressedButton: () async {
-                if (toolbar.hasSelection) {
-                  toolbar.action("![enter image description here](", ")");
-                } else {
-                  await _showModalInputUrl(
-                    context,
-                    "![enter image description here](",
-                    controller.selection,
-                  );
-                }
-
-                onActionCompleted?.call();
-              },
-            ),
-            // blockquote
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_blockquote_action"),
-              icon: FontAwesomeIcons.quoteLeft,
-              tooltip: 'Blockquote',
-              onPressedButton: () {
-                toolbar.action("> ", "");
-                onActionCompleted?.call();
-              },
-            ),
-            // code
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_code_action"),
-              icon: FontAwesomeIcons.code,
-              tooltip: 'Code syntax/font',
-              onPressedButton: () {
-                toolbar.action("`", "`");
-                onActionCompleted?.call();
-              },
-            ),
-            // line
-            ToolbarItem(
-              key: const ValueKey<String>("toolbar_line_action"),
-              icon: FontAwesomeIcons.rulerHorizontal,
-              tooltip: 'Add line',
-              onPressedButton: () {
-                toolbar.action("\n___\n", "");
-                onActionCompleted?.call();
-              },
-            ),
+                  onActionCompleted?.call();
+                },
+              ),
+            // heading
+            if (!previewed)
+              ToolbarItem(
+                key: const ValueKey<String>("h3"),
+                icon: FontAwesomeIcons.heading,
+                tooltip: 'Insert Heading',
+                onPressedButton: () {
+                  toolbar.action("### ", "");
+                  onActionCompleted?.call();
+                },
+              ),
+            if (previewed)
+              Text(
+                "Preview mode.",
+                style: TextStyle(
+                  color: Colors.grey[600],
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
           ],
         ),
       ),
@@ -323,20 +201,16 @@ class MarkdownToolbar extends StatelessWidget {
     String leftText,
     TextSelection selection,
   ) {
-    return showModalBottomSheet(
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(30),
-        ),
-      ),
-      isScrollControlled: true,
+    return showDialog(
       context: context,
       builder: (context) {
-        return ModalInputUrl(
-          toolbar: toolbar,
-          leftText: leftText,
-          selection: selection,
-          onActionCompleted: onActionCompleted,
+        return AlertDialog(
+          content: ModalInputUrl(
+            toolbar: toolbar,
+            leftText: leftText,
+            selection: selection,
+            onActionCompleted: onActionCompleted,
+          ),
         );
       },
     );
